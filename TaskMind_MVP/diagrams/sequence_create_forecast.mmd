@@ -1,0 +1,10 @@
+sequenceDiagram
+actor U as Пользователь
+participant FE as Frontend
+participant API as TaskMind API
+U->>FE: Создать задачу (форма)
+FE->>API: POST /tasks
+API-->>FE: 201 Task
+FE->>API: GET /forecast/{user_id}
+API-->>FE: 200 ForecastResult
+FE-->>U: Обновить виджеты задач и прогноза

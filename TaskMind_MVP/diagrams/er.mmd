@@ -1,0 +1,15 @@
+erDiagram
+USER ||--o{ TASK : owns
+TASK {
+  int id PK
+  int user_id FK
+  string title
+  float estimate_hours
+  enum priority
+  enum status
+  datetime due
+}
+USER {
+  int id PK
+  string name
+}

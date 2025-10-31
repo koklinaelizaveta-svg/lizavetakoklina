@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TaskMind — MVP</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script>
+      const e = React.createElement;
+      const API = 'http://localhost:8000';
+
+      function useFetch(url, deps=[]) {
+        const [data, setData] = React.useState(null);
+        const [loading, setLoading] = React.useState(true);
+        const [error, setError] = React.useState(null);
+        React.useEffect(() => {
+          let mounted = true;
+          setLoading(true);
+          fetch(url).then(r=>r.json()).then(d=>{ if(mounted){ setData(d); setLoading(false);} })
+          .catch(err=>{ if(mounted){ setError(err); setLoading(false);} });
+          return ()=>{mounted=false}
+        }, deps);
+        return {data, loading, error};
+      }
+
+      function UsersSelect({value, onChange}) {
+        const {data, loading} = useFetch(API + '/users', []);
+        if (loading) return e('span', null, 'Загрузка пользователей...');
+        return e('select', {value, onChange: e=>onChange(Number(e.target.value))},
+          data.map(u=> e('option', {key:u.id, value:u.id}, u.name))
+        );
+      }
+
+      function Tasks({userId}) {
+        const {data, loading, error} = useFetch(API + '/tasks?user_id=' + userId, [userId]);
+        if (loading) return e('div', null, 'Загрузка задач...');
+        if (error) return e('div', null, 'Ошибка: ' + String(error));
+        return e('ul', null, data.map(t =>
+          e('li', {key:t.id},
+            e('b', null, t.title + ' '),
+            '(' + t.status + ', ' + t.estimate_hours + 'ч, ' + t.priority + ') ',
+            e('button', {onClick: async ()=>{
+              await fetch(API + '/tasks/' + t.id, {method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({status: t.status==='todo'?'in_progress':'done'})});
+              location.reload();
+            }}, 'Сменить статус')
+          )
+        ));
+      }
+
+      function CreateTask({userId, onCreated}) {
+        const [title, setTitle] = React.useState('Новая задача');
+        const [est, setEst] = React.useState(2);
+        const [prio, setPrio] = React.useState('medium');
+        return e('div', {style:{border:'1px solid #ddd', padding:8, marginTop:8}},
+          e('h4', null, 'Создать задачу'),
+          e('input', {value:title, onChange:e=>setTitle(e.target.value), placeholder:'Название'}),
+          e('input', {type:'number', value:est, onChange:e=>setEst(Number(e.target.value)), min:0, step:0.5, style:{marginLeft:6}}),
+          e('select', {value:prio, onChange:e=>setPrio(e.target.value), style:{marginLeft:6}},
+            e('option', {value:'low'}, 'low'),
+            e('option', {value:'medium'}, 'medium'),
+            e('option', {value:'high'}, 'high'),
+          ),
+          e('button', {style:{marginLeft:6}, onClick: async ()=>{
+            await fetch(API + '/tasks', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({user_id:userId, title, estimate_hours:est, priority:prio})});
+            onCreated && onCreated();
+          }}, 'Создать')
+        );
+      }
+
+      function Forecast({userId}) {
+        const {data, loading} = useFetch(API + '/forecast/' + userId, [userId]);
+        if (loading) return e('div', null, 'Прогноз...');
+        return e('div', {style:{padding:8, background:'#f9f9f9', border:'1px solid #eee'}}, 
+          e('b', null, 'Вероятность вовремя: ' + Math.round(data.on_time_probability*100) + '%'),
+          e('div', null, data.explanation)
+        );
+      }
+
+      function Analytics() {
+        const {data, loading} = useFetch(API + '/analytics/load', []);
+        const [msgByUser, setMsgByUser] = React.useState({});
+        if (loading) return e('div', null, 'Загрузка аналитики...');
+        return e('table', {border:1, cellPadding:6},
+          e('thead', null, e('tr', null, ['user_id','total','planned','in_progress','done','notify'].map(h=>e('th',{key:h},h)))),
+          e('tbody', null, data.map(row=> e('tr', {key:row.user_id},
+            e('td', null, row.user_id),
+            e('td', null, row.total_tasks),
+            e('td', null, row.hours_planned),
+            e('td', null, row.hours_in_progress),
+            e('td', null, row.hours_done),
+            e('td', null,
+              e('input', {value: msgByUser[row.user_id]||'', onChange: e=>setMsgByUser({...msgByUser, [row.user_id]: e.target.value})}),
+              e('button', {onClick: async ()=>{
+                const message = msgByUser[row.user_id] || 'Напоминание от руководителя';
+                await fetch(API + '/notifications/send', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({user_id: row.user_id, message})});
+                alert('Отправлено');
+              }, style:{marginLeft:6}}, 'Отправить')
+            )
+          )))
+        );
+      }
+
+      function App() {
+        const [userId, setUserId] = React.useState(1);
+        const [screen, setScreen] = React.useState('dashboard'); // 'dashboard' | 'team'
+        return e('div', {style:{fontFamily:'sans-serif', padding:16}},
+          e('h2', null, 'TaskMind — MVP'),
+          e('div', null, 'Пользователь:', ' ', e(UsersSelect, {value:userId, onChange:setUserId})),
+          e('div', {style:{marginTop:12}},
+            e('button', {onClick:()=>setScreen('dashboard')}, 'Dashboard'),
+            e('button', {onClick:()=>setScreen('team'), style:{marginLeft:8}}, 'Team Overview'),
+          ),
+          screen==='dashboard' ? e(React.Fragment, null,
+            e('h3', null, 'Dashboard (Сегодня)'),
+            e(Forecast, {userId}),
+            e(CreateTask, {userId, onCreated: ()=>location.reload()}),
+            e('h4', null, 'Задачи'),
+            e(Tasks, {userId})
+          ) : e(React.Fragment, null,
+            e('h3', null, 'Team Overview'),
+            e(Analytics, null)
+          )
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById('app')).render(e(App));
+    </script>
+  </body>
+</html>

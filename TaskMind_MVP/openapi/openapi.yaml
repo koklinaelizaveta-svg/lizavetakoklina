@@ -1,0 +1,177 @@
+openapi: 3.0.3
+info:
+  title: TaskMind API
+  version: 0.1.0
+servers:
+  - url: http://localhost:8000
+paths:
+  /users:
+    get:
+      summary: List users (mock login)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer }
+                    name: { type: string }
+  /tasks:
+    get:
+      summary: Get tasks
+      parameters:
+        - in: query
+          name: user_id
+          schema: { type: integer }
+        - in: query
+          name: status
+          schema: { type: string, enum: [todo, in_progress, done] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+    post:
+      summary: Create task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /tasks/{task_id}:
+    patch:
+      summary: Patch task
+      parameters:
+        - in: path
+          name: task_id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404': { description: Not Found }
+  /forecast/{user_id}:
+    get:
+      summary: Forecast completion probability
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastResult'
+  /analytics/load:
+    get:
+      summary: Load analytics per user
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LoadAnalytics'
+  /notifications/send:
+    post:
+      summary: Send notification (mock)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationIn'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationOut'
+components:
+  schemas:
+    Task:
+      type: object
+      properties:
+        id: { type: integer }
+        user_id: { type: integer }
+        title: { type: string }
+        estimate_hours: { type: number }
+        priority: { type: string, enum: [low, medium, high] }
+        status: { type: string, enum: [todo, in_progress, done] }
+        due: { type: string, format: date-time, nullable: true }
+      required: [id, user_id, title, estimate_hours, priority, status]
+    TaskCreate:
+      type: object
+      properties:
+        user_id: { type: integer }
+        title: { type: string }
+        estimate_hours: { type: number }
+        priority: { type: string, enum: [low, medium, high] }
+        due: { type: string, format: date-time, nullable: true }
+      required: [user_id, title, estimate_hours]
+    TaskPatch:
+      type: object
+      properties:
+        status: { type: string, enum: [todo, in_progress, done] }
+        title: { type: string }
+        priority: { type: string, enum: [low, medium, high] }
+    ForecastResult:
+      type: object
+      properties:
+        user_id: { type: integer }
+        on_time_probability: { type: number, minimum: 0, maximum: 1 }
+        explanation: { type: string }
+      required: [user_id, on_time_probability, explanation]
+    LoadAnalytics:
+      type: object
+      properties:
+        user_id: { type: integer }
+        total_tasks: { type: integer }
+        hours_planned: { type: number }
+        hours_in_progress: { type: number }
+        hours_done: { type: number }
+      required: [user_id, total_tasks, hours_planned, hours_in_progress, hours_done]
+    NotificationIn:
+      type: object
+      properties:
+        user_id: { type: integer }
+        message: { type: string }
+      required: [user_id, message]
+    NotificationOut:
+      type: object
+      properties:
+        success: { type: boolean }
+        echo: { $ref: '#/components/schemas/NotificationIn' }
+      required: [success, echo]

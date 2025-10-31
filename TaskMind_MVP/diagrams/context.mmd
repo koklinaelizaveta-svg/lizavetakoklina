@@ -1,0 +1,6 @@
+flowchart LR
+User[Сотрудник] -->|CRUD задач| API[TaskMind API]
+Manager[Руководитель] -->|Аналитика/Прогноз| API
+API --> DB[(In‑Memory Store / будущая БД)]
+API --> Notifier[(Уведомления Mock)]
+Scheduler[APScheduler] -->|hourly job| API
